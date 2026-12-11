@@ -3,6 +3,7 @@ const canvas=$('editor'), ctx=canvas.getContext('2d');
 let cropEditor=null;
 let originalCanvas=null,imageRevision=0,loadingImage=false,zoomDrag=null,controlDown=false;
 let captures=[], current=null, tool='highlighter', drawing=null, freeform=null, busy=false, pasting=false;
+let printing=false;
 let deleting=false,undoSequence=0;
 const deletedCaptures=[];
 let presets;
@@ -114,6 +115,7 @@ function renderGallery(){
   cards.forEach((card,index)=>{if(gallery.children[index]!==card)gallery.insertBefore(card,gallery.children[index]||null);});
   scroller.scrollTop=scrollTop;
   for(const id of ['cropImage','rotateLeft','rotate','grayscale','reset'])$(id).disabled=!current||loadingImage||deleting||(cropEditor?.active&&id!=='cropImage')||(id==='cropImage'&&saving);
+  $('printImage').disabled=!current||loadingImage||deleting||saving||busy||drawing||printing;
   $('undo').disabled=loadingImage||deleting||saving||(!deletedCaptures.length&&!current?.history.length&&!textDraft&&!freeform&&!cropEditor?.active);
   $('saveAll').disabled=!captures.length||saving||deleting;
   $('deleteAll').disabled=!captures.length||saving||deleting||busy||pasting||captures.some(item=>item.pinPending);
@@ -170,7 +172,7 @@ function commit(){applyViewScale();current.data=canvas.toDataURL('image/png');cu
 async function addCapture(data,{before=null,applyBorder=true}={}){const originalData=data;if(applyBorder&&settings.autoBorder){const image=await loadImage(data),framed=document.createElement('canvas');framed.width=image.width;framed.height=image.height;const context=framed.getContext('2d');context.drawImage(image,0,0);addBlackBorder(context,framed.width,framed.height,settings.borderWidth);data=framed.toDataURL();}const item={id:crypto.randomUUID(),data,originalData,baseData:originalData,name:`캡처 ${new Date().toLocaleTimeString('ko-KR')}`,history:[]};const index=before?captures.indexOf(before):-1;if(index<0)captures.unshift(item);else captures.splice(index,0,item);await openItem(item);return item;}
 function point(event,target){const r=target.getBoundingClientRect();return{x:Math.max(0,Math.min(target.width,(event.clientX-r.left)*target.width/r.width)),y:Math.max(0,Math.min(target.height,(event.clientY-r.top)*target.height/r.height))};}
 async function begin(mode){
-  if(deleting)return;
+  if(deleting||printing)return;
   if(busy||saving||document.querySelector('dialog[open]'))return;
   cancelCrop();finishText(true);finishFreeform(true);busy=true;
   try{
@@ -485,6 +487,22 @@ async function saveItems(items,all=false){
   }catch(error){status('저장 실패: '+error.message);}
   finally{if(token)await window.captureAPI.endBatchSave(token).catch(()=>{});saving=false;renderGallery();}
 }
+async function printCurrent(){
+  if(!current||printing||loadingImage||deleting||saving||busy||drawing)return;
+  cancelCrop();finishText(true);finishFreeform(true);endZoom();
+  const data=current.data;printing=true;renderGallery();
+  try{
+    const result=await window.captureAPI.printImage(data);
+    status(result.status==='printed'?'인쇄 작업을 프린터로 보냈습니다.':'인쇄를 취소했습니다.');
+  }catch(error){status('인쇄 실패: '+error.message);}
+  finally{printing=false;renderGallery();}
+}
+$('printImage').onclick=printCurrent;
+document.addEventListener('keydown',event=>{
+  if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='p'||event.altKey||event.shiftKey||event.isComposing)return;
+  if($('capturePanel').hidden||document.querySelector('dialog[open]'))return;
+  event.preventDefault();if(!event.repeat)printCurrent();
+});
 $('saveAll').onclick=()=>saveItems(captures,true);
 renderGallery();
 restorePinned();

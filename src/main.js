@@ -3,6 +3,7 @@ const path = require('node:path');
 const {installBackground}=require('./background');
 const {installOverlayCapture,isOverlayActive}=require('./capture-overlay');
 const {createSaveDialogs}=require('./save-dialogs');
+const {createPrinting}=require('./printing');
 const {createPinnedStore}=require('./pinned-store');
 const {createStartup,STARTUP_ARG}=require('./startup');
 const {applyShortcuts} = require('./shortcuts');
@@ -36,6 +37,11 @@ app.whenReady().then(async () => {
   ipcMain.handle('read-clipboard-image',event=>{
     if(event.sender!==main.webContents)return null;
     const image=clipboard.readImage();return image.isEmpty()?null:image.toDataURL();
+  });
+  const printImage=createPrinting({BrowserWindow,nativeImage,main});
+  ipcMain.handle('print-image',(event,data)=>{
+    if(event.sender!==main.webContents)throw new Error('인쇄 요청을 허용하지 않습니다.');
+    return printImage(data);
   });
   main.loadFile(path.join(__dirname,'index.html'));
   ipcMain.handle('shortcuts', (_, shortcuts) => applyShortcuts(globalShortcut, shortcuts, mode => {

@@ -22,6 +22,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Installed application smoke test failed' }
   node "$PSScriptRoot/gallery-smoke.cjs"
   if ($LASTEXITCODE -ne 0) { throw 'Installed gallery interactions failed' }
+  node "$PSScriptRoot/print-smoke.cjs"
+  if ($LASTEXITCODE -ne 0) { throw 'Installed image printing test failed' }
   # Verify that uninstall removes only this installation's automatic-start entry.
   New-Item -Path $runKey -Force | Out-Null
   New-ItemProperty -Path $runKey -Name $entryName -PropertyType String -Value ('"' + $executable + '" --startup-hidden') -Force | Out-Null
