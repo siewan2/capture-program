@@ -30,7 +30,7 @@
 #paper{position:relative;background:white;width:min(95%,40vh);aspect-ratio:210/297}
 #paper.landscape{width:min(95%,80vh);aspect-ratio:297/210}
 #printPhoto{position:absolute;object-fit:contain;outline:1px dashed #8492a6}
-#margins{margin:16px 0;padding:10px;border:1px solid #788599;border-radius:8px}
+.direction{display:flex;align-items:center;justify-content:space-between;margin-top:10px}.direction select{padding:6px 10px}#margins{margin:10px 0;padding:10px;border:1px solid #788599;border-radius:8px}
 #margins label{display:flex;justify-content:space-between;align-items:center;margin:5px}
 #margins input{width:84px}
 .previewButtons{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}

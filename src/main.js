@@ -39,9 +39,9 @@ app.whenReady().then(async () => {
     const image=clipboard.readImage();return image.isEmpty()?null:image.toDataURL();
   });
   const printImage=createPrinting({BrowserWindow,nativeImage,main});
-  ipcMain.handle('print-image',(event,data,margins)=>{
+  ipcMain.handle('print-image',(event,data,margins,direction)=>{
     if(event.sender!==main.webContents)throw new Error('인쇄 요청을 허용하지 않습니다.');
-    return printImage(data,margins);
+    return printImage(data,margins,direction);
   });
   main.loadFile(path.join(__dirname,'index.html'));
   ipcMain.handle('shortcuts', (_, shortcuts) => applyShortcuts(globalShortcut, shortcuts, mode => {

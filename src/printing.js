@@ -1,13 +1,14 @@
 const printLayout=require('./print-layout');
 function createPrinting({BrowserWindow,nativeImage,main}){
   let busy=false;
-  return async function printImage(data,margins){
+  return async function printImage(data,margins,direction='auto'){
     if(busy)throw new Error('이미 인쇄 창이 열려 있습니다.');
     if(typeof data!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data))throw new Error('인쇄할 이미지가 올바르지 않습니다.');
     const image=nativeImage.createFromDataURL(data);
     if(image.isEmpty())throw new Error('인쇄할 이미지를 읽지 못했습니다.');
     const {width,height}=image.getSize();
-    const layout=printLayout(width>height,margins);
+    const landscape=direction==='auto'?width>height:direction==='landscape';
+    const layout=printLayout(landscape,margins);
     busy=true;let window;
     const close=()=>{if(window&&!window.isDestroyed())window.destroy();};
     try{
@@ -23,7 +24,7 @@ function createPrinting({BrowserWindow,nativeImage,main}){
         const finish=(error,result)=>{if(settled)return;settled=true;window.removeListener('closed',onClosed);if(error)reject(error);else resolve(result);};
         const onClosed=()=>finish(null,{status:'cancelled'});
         window.once('closed',onClosed);
-        try{window.webContents.print({silent:false,printBackground:true,landscape:width>height,pageSize:'A4',margins:{marginType:'none'}},(success,reason)=>{
+        try{window.webContents.print({silent:false,printBackground:true,landscape,pageSize:'A4',margins:{marginType:'none'}},(success,reason)=>{
           if(success)finish(null,{status:'printed'});
           else if(/cancel/i.test(reason||''))finish(null,{status:'cancelled'});
           else finish(new Error(reason||'프린터로 인쇄 작업을 보내지 못했습니다.'));

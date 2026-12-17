@@ -24,7 +24,9 @@
 <h2 id="previewTitle">인쇄 미리보기</h2>
 <div class="previewBody">
 <div class="paperArea"><div id="paper"><img id="printPhoto" alt="인쇄할 캡처"></div></div>
-<div><strong id="paperLabel"></strong><fieldset id="margins"><legend>여백 (mm)</legend>
+<div><strong id="paperLabel"></strong>
+<label class="direction">용지 방향<select id="orientation"><option value="auto">자동</option><option value="landscape">가로</option><option value="portrait">세로</option></select></label>
+<fieldset id="margins"><legend>여백 (mm)</legend>
 <label>위<input type="number" name="top" min="0" max="90" required value="10"></label><label>아래<input type="number" name="bottom" min="0" max="90" required value="10"></label><label>왼쪽<input type="number" name="left" min="0" max="90" required value="10"></label><label>오른쪽<input type="number" name="right" min="0" max="90" required value="10"></label>
 </fieldset><button type="button" id="defaultMargins">기본값 복원</button>
 <p>이미지 비율을 유지해 한 장에 맞춥니다. 프린터에 따라 가장자리가 잘릴 수 있습니다.</p></div>

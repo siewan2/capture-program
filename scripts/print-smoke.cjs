@@ -42,9 +42,24 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     assert.equal(await page.isDisabled('#printImage'),true);
     await app.evaluate(async()=>{for(let i=0;i<100&&!globalThis.finishPrint;i++)await new Promise(resolve=>setTimeout(resolve,50));if(!globalThis.finishPrint)throw Error('Print job did not become ready');globalThis.finishPrint();});
     await page.waitForFunction(()=>!printing);jobs=await app.evaluate(()=>globalThis.printJobs);assert.equal(jobs.length,2,'one native dialog despite repeated shortcuts');assert.equal(jobs[1].options.landscape,false);assert.equal(jobs[1].pages,1);
+    await app.evaluate(()=>{globalThis.printMode='success';});
+    for(const direction of ['landscape','portrait']){
+      if(direction==='portrait')await page.click('#rotate');
+      await page.click('#printImage');
+      assert.equal(await page.inputValue('#orientation'),'auto');
+      await page.selectOption('#orientation',direction);
+      const paper=await page.locator('#paper').boundingBox();
+      assert.equal(paper.width>paper.height,direction==='landscape');
+      await page.click('#confirmPrint');
+      await page.waitForFunction(()=>!printing);
+      const job=await app.evaluate(()=>globalThis.printJobs.at(-1));
+      assert.equal(job.options.landscape,direction==='landscape');
+      assert.equal(job.pages,1);
+      assert.ok(Math.abs(job.image.left-30/(job.options.landscape?297:210))<0.001);
+    }
     await app.evaluate(()=>{globalThis.printMode='cancel';});await page.keyboard.press('Control+p');await page.click('#confirmPrint');await page.waitForFunction(()=>!printing&&document.querySelector('#status').textContent.includes('취소'));
     await app.evaluate(()=>{globalThis.printMode='error';});await page.click('#printImage');await page.click('#confirmPrint');await page.waitForFunction(()=>!printing&&document.querySelector('#status').textContent.includes('Test printer unavailable'));
-    await page.click('#settingsTab');await page.keyboard.press('Control+p');assert.equal(await app.evaluate(()=>globalThis.printJobs.length),4);
+    await page.click('#settingsTab');await page.keyboard.press('Control+p');assert.equal(await app.evaluate(()=>globalThis.printJobs.length),6);
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1,'print windows are cleaned up after success, cancellation and failure');
     assert.deepEqual(errors,[]);console.log('PASS real Electron print IPC: Ctrl+P/button, current edited image, one-page landscape/portrait PDF, duplicate guard, cancel/error feedback and helper cleanup. Native printer dialog substituted; no physical print job sent.');
   }finally{if(app)await app.close();await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
