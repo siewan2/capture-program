@@ -6,6 +6,27 @@ const {stitchDesktop}=require('./virtual-desktop');
 const {pixelRect,presetSize,restoreFixedRect}=require('./geometry');
 let active=null;
 function installOverlayCapture(main){
+  const warm=new Map();
+  function makeWindow(display){
+    const window=new BrowserWindow({...display.bounds,show:false,frame:false,transparent:false,backgroundColor:'#000000',alwaysOnTop:true,skipTaskbar:true,resizable:false,movable:false,hasShadow:false,enableLargerThanScreen:true,webPreferences:{preload:path.join(__dirname,'overlay-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    return window;
+  }
+  function clearWarm(){
+    for(const window of warm.values())if(!window.isDestroyed())window.destroy();
+    warm.clear();
+  }
+  function prewarm(){
+    if(active||main.isDestroyed())return;
+    for(const display of screen.getAllDisplays()){
+      if(warm.has(display.id))continue;
+      const window=makeWindow(display);
+      warm.set(display.id,window);
+      window.once('closed',()=>{if(warm.get(display.id)===window)warm.delete(display.id);});
+    }
+  }
+  main.webContents.once?.('did-finish-load',prewarm);
+  main.on('closed',clearWarm);
+  for(const event of ['display-added','display-removed','display-metrics-changed'])screen.on(event,clearWarm);
   ipcMain.handle('overlay-init',event=>{
     const entry=active?.windows.find(entry=>entry.window.webContents===event.sender);
     return entry?.init??entry?.pending??null;
@@ -53,6 +74,7 @@ function installOverlayCapture(main){
       for(const entry of session.windows){if(!entry.window.isDestroyed())entry.window.destroy();}
       if(!main.isDestroyed()){if(main.isMinimized())main.restore();main.show();main.focus();}
       resolveResult(data);
+      if(mode==='region'&&main.webContents.once)setTimeout(prewarm,250);
     }};
     active=session;
     try{
@@ -73,7 +95,8 @@ function installOverlayCapture(main){
       ]);
       const loads=[];
       function prepare(display){
-        const window=new BrowserWindow({...display.bounds,show:false,frame:false,transparent:false,backgroundColor:'#000000',alwaysOnTop:true,skipTaskbar:true,resizable:false,movable:false,hasShadow:false,enableLargerThanScreen:true,webPreferences:{preload:path.join(__dirname,'overlay-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+        const window=mode==='region'&&warm.get(display.id)||makeWindow(display);
+        if(mode==='region')warm.delete(display.id);
         const slot={window};
         slot.pending=new Promise(resolve=>{slot.resolve=resolve;});
         session.windows.push(slot);
@@ -111,7 +134,7 @@ function installOverlayCapture(main){
         const nativeBounds=mode==='window'?screen.dipToScreenRect(null,display.bounds):null;
         const targets=mode==='window'?localWindows(nativeWindows,windowSources,display,nativeBounds):[];
         const physicalCursor=virtual?screen.dipToScreenPoint(cursorPoint):null;
-        const entry={window,image:source.thumbnail,origin:virtual?virtual.physical:null,init:{mode,preset,initialRect:virtual?restoreFixedRect(options.lastFixedRect,virtual.physical):null,desktopOrigin:virtual?{x:virtual.physical.x,y:virtual.physical.y}:null,presets:session.presets,visibleAreas:virtual?virtual.monitors.map(m=>({x:m.physical.x-virtual.physical.x,y:m.physical.y-virtual.physical.y,width:m.physical.width,height:m.physical.height})):null,startPoint:virtual?{x:physicalCursor.x-virtual.physical.x,y:physicalCursor.y-virtual.physical.y}:null,magnifier:options?.magnifier!==false,shade:options?.shade===true,targets,bounds:virtual?{width:virtual.physical.width,height:virtual.physical.height}:{width:display.bounds.width,height:display.bounds.height},image:source.thumbnail.toDataURL(),imageSize:source.thumbnail.getSize()}};
+        const entry={window,image:source.thumbnail,origin:virtual?virtual.physical:null,init:{mode,preset,initialRect:virtual?restoreFixedRect(options.lastFixedRect,virtual.physical):null,desktopOrigin:virtual?{x:virtual.physical.x,y:virtual.physical.y}:null,presets:session.presets,visibleAreas:virtual?virtual.monitors.map(m=>({x:m.physical.x-virtual.physical.x,y:m.physical.y-virtual.physical.y,width:m.physical.width,height:m.physical.height})):null,startPoint:virtual?{x:physicalCursor.x-virtual.physical.x,y:physicalCursor.y-virtual.physical.y}:null,magnifier:options?.magnifier!==false,shade:options?.shade===true,targets,bounds:virtual?{width:virtual.physical.width,height:virtual.physical.height}:{width:display.bounds.width,height:display.bounds.height},...(mode==='region'?{pixels:source.thumbnail.toBitmap()}:{image:source.thumbnail.toDataURL()}),imageSize:source.thumbnail.getSize()}};
 
         slot.init=entry.init;slot.image=entry.image;slot.origin=entry.origin;
         slot.resolve(slot.init);

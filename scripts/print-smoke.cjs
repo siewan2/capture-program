@@ -60,7 +60,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     await app.evaluate(()=>{globalThis.printMode='cancel';});await page.keyboard.press('Control+p');await page.click('#confirmPrint');await page.waitForFunction(()=>!printing&&document.querySelector('#status').textContent.includes('취소'));
     await app.evaluate(()=>{globalThis.printMode='error';});await page.click('#printImage');await page.click('#confirmPrint');await page.waitForFunction(()=>!printing&&document.querySelector('#status').textContent.includes('Test printer unavailable'));
     await page.click('#settingsTab');await page.keyboard.press('Control+p');assert.equal(await app.evaluate(()=>globalThis.printJobs.length),6);
-    assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1,'print windows are cleaned up after success, cancellation and failure');
+    assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL()!==''&&w.webContents.getURL()!=='about:blank').length),1,'print windows are cleaned up after success, cancellation and failure');
     assert.deepEqual(errors,[]);console.log('PASS real Electron print IPC: Ctrl+P/button, current edited image, one-page landscape/portrait PDF, duplicate guard, cancel/error feedback and helper cleanup. Native printer dialog substituted; no physical print job sent.');
   }finally{if(app)await app.close();await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
   main.loadFile(path.join(__dirname,'index.html'));
   ipcMain.handle('shortcuts', (_, shortcuts) => applyShortcuts(globalShortcut, shortcuts, mode => {
     if(mode==='gallery'){
-      if(isOverlayActive()||BrowserWindow.getAllWindows().some(window=>window!==main&&!window.isDestroyed()))return;
+      if(isOverlayActive()||BrowserWindow.getAllWindows().some(window=>window!==main&&!window.isDestroyed()&&window.isVisible()))return;
       if(main.isMinimized())main.restore();main.show();main.focus();
     }
     main.webContents.send('capture-shortcut', mode);

@@ -1,3 +1,4 @@
+let imageReady=false;
 const canvas=document.getElementById('surface'),ctx=canvas.getContext('2d'),hint=document.getElementById('hint');
 let config,image,start=null,rect=null,submitted=false,hovered=null,cursor=null,fixedDrag=null,localPresets=[];
 function paintShade(){
@@ -34,7 +35,7 @@ function paint(){
 function magnify(p){
   const box=document.getElementById('magnifier');
   if(!config.magnifier||config.mode!=='region'){box.hidden=true;return;}
-  const x=Math.max(0,Math.min(image.naturalWidth-1,Math.floor(p.x*image.naturalWidth/config.bounds.width))),y=Math.max(0,Math.min(image.naturalHeight-1,Math.floor(p.y*image.naturalHeight/config.bounds.height)));
+  const x=Math.max(0,Math.min((image.naturalWidth||image.width)-1,Math.floor(p.x*(image.naturalWidth||image.width)/config.bounds.width))),y=Math.max(0,Math.min((image.naturalHeight||image.height)-1,Math.floor(p.y*(image.naturalHeight||image.height)/config.bounds.height)));
   const zoom=document.getElementById('zoom').getContext('2d');zoom.imageSmoothingEnabled=false;zoom.fillStyle='#333';zoom.fillRect(0,0,160,160);
   zoom.drawImage(image,x-40,y-40,80,80,0,0,160,160);zoom.strokeStyle='#ff3030';zoom.lineWidth=1;zoom.beginPath();zoom.moveTo(0,81.5);zoom.lineTo(160,81.5);zoom.moveTo(81.5,0);zoom.lineTo(81.5,160);zoom.stroke();zoom.strokeStyle='white';zoom.strokeRect(80.5,80.5,1,1);
   box.hidden=false;box.style.left=Math.max(0,Math.min(config.bounds.width-164,p.x+24+164>config.bounds.width?p.x-188:p.x+24))+'px';box.style.top=Math.max(0,Math.min(config.bounds.height-188,p.y+24+188>config.bounds.height?p.y-212:p.y+24))+'px';
@@ -92,7 +93,7 @@ function positionFixedUI(){
 function fixedCursor(p){const hit=fixedDrag?.handle||fixedHit(p);canvas.style.cursor=hit==='move'?'move':hit?hit+'-resize':'crosshair';}
 function submit(){if(rect&&!submitted){submitted=true;window.overlayAPI.select(rect);}}
 canvas.onpointerdown=e=>{
-  if(!config||!image?.complete||!image.naturalWidth||e.button!==0||submitted)return;
+  if(!config||!imageReady||e.button!==0||submitted)return;
   if(config.mode==='window'){hoverWindow(point(e));if(hovered){submitted=true;window.overlayAPI.select({windowId:hovered.id});}return;}
   canvas.setPointerCapture(e.pointerId);
   cursor=point(e);magnify(cursor);
@@ -103,7 +104,7 @@ canvas.onpointerdown=e=>{
   start=point(e);rect=null;paint();
 };
 canvas.onpointermove=e=>{
-  if(!config||!image?.complete||!image.naturalWidth||submitted)return;
+  if(!config||!imageReady||submitted)return;
   if(config.mode==='window'){hoverWindow(point(e));paint();return;}
   cursor=point(e);magnify(cursor);
   if(config.mode==='fixed'){
@@ -120,7 +121,7 @@ canvas.onpointerup=e=>{
   rect=next.width>=1&&next.height>=1?next:null;
   if(rect)submit();else{paint();hint.textContent='마우스로 영역을 드래그하세요 · Esc 취소';}
 };
-canvas.onpointerleave=()=>{document.getElementById('magnifier').hidden=true;cursor=null;if(image?.complete)paint();};
+canvas.onpointerleave=()=>{document.getElementById('magnifier').hidden=true;cursor=null;if(imageReady)paint();};
 canvas.onpointercancel=()=>{if(config?.mode==='fixed'){fixedDrag=null;return;}start=null;rect=null;if(config)paint();};
 canvas.ondblclick=e=>{if(config?.mode==='fixed'){e.preventDefault();submit();}};
 document.getElementById('fixedCapture').onclick=submit;document.getElementById('fixedCancel').onclick=()=>cancelCapture();
@@ -136,7 +137,22 @@ document.oncontextmenu=e=>{if(e.target.closest('input,select'))return;e.preventD
 window.overlayAPI.onError(message=>{submitted=false;hint.textContent=message;});
 (async()=>{try{
   config=await window.overlayAPI.init();if(!config)return;
-  image=document.getElementById('backdrop');await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=config.image;});
+  const backdrop=document.getElementById('backdrop');
+  if(config.pixels){
+    const {width,height}=config.imageSize;
+    const pixels=new Uint8ClampedArray(config.pixels.buffer,config.pixels.byteOffset,config.pixels.byteLength);
+    // Electron's Windows screen bitmaps are BGRA. The canvas expects RGBA.
+    for(let i=0;i<pixels.length;i+=4){
+      const blue=pixels[i];pixels[i]=pixels[i+2];pixels[i+2]=blue;pixels[i+3]=255;
+    }
+    image=document.createElement('canvas');image.width=width;image.height=height;
+    image.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0);
+    image.id='backdrop';backdrop.replaceWith(image);config.pixels=null;
+  }else{
+    image=backdrop;
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=config.image;});
+  }
+  imageReady=true;
   canvas.width=config.imageSize.width;canvas.height=config.imageSize.height;if(config.mode==='fixed'){localPresets=config.presets?.length?config.presets:[config.preset];renderCapturePresets();initFixed();document.getElementById('fixedControls').hidden=false;}paint();rememberFixed();
   if(config.mode==='window')hint.textContent='캡처할 창 위로 마우스를 이동한 후 클릭하세요 · Esc 취소';
 
