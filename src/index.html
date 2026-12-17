@@ -19,4 +19,16 @@
 <label for="shortcut-gallery">캡처 목록 열기</label><input id="shortcut-gallery" readonly aria-label="캡처 목록 열기 단축키"><small id="shortcut-status-gallery"></small>
 </div><div class="setting-card"><h2>지정 크기 프리셋</h2><p>너비와 높이는 원본 화면 픽셀 기준입니다. 캡처 탭에서 사용할 크기를 선택하세요.</p><select id="settingsPresets" aria-label="관리할 크기 프리셋"></select><div class="sizes"><input id="pw" type="number" min="1" max="16384" placeholder="너비" aria-label="프리셋 너비"><span>×</span><input id="ph" type="number" min="1" max="16384" placeholder="높이" aria-label="프리셋 높이"></div><div class="row"><button id="addPreset">추가</button><button id="removePreset">삭제</button></div><small id="presetStatus" role="status"></small></div>
 <p id="settingsStatus" role="status"></p></section>
-<script src="geometry.js"></script><script src="annotations.js"></script><script src="image-effects.js"></script><script src="mosaic.js"></script><script src="crop-editor.js"></script><script src="renderer.js"></script></body></html>
+<dialog id="preview" aria-labelledby="previewTitle">
+<form method="dialog">
+<h2 id="previewTitle">인쇄 미리보기</h2>
+<div class="previewBody">
+<div class="paperArea"><div id="paper"><img id="printPhoto" alt="인쇄할 캡처"></div></div>
+<div><strong id="paperLabel"></strong><fieldset id="margins"><legend>여백 (mm)</legend>
+<label>위<input type="number" name="top" min="0" max="90" required value="10"></label><label>아래<input type="number" name="bottom" min="0" max="90" required value="10"></label><label>왼쪽<input type="number" name="left" min="0" max="90" required value="10"></label><label>오른쪽<input type="number" name="right" min="0" max="90" required value="10"></label>
+</fieldset><button type="button" id="defaultMargins">기본값 복원</button>
+<p>이미지 비율을 유지해 한 장에 맞춥니다. 프린터에 따라 가장자리가 잘릴 수 있습니다.</p></div>
+</div>
+<div class="previewButtons"><button type="button" id="closePreview">취소</button><button class="primary" id="confirmPrint">인쇄…</button></div>
+</form></dialog>
+<script src="print-layout.js"></script><script src="geometry.js"></script><script src="annotations.js"></script><script src="image-effects.js"></script><script src="mosaic.js"></script><script src="crop-editor.js"></script><script src="renderer.js"></script></body></html>

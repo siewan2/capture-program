@@ -6,7 +6,7 @@ const DATA='data:image/png;base64,YQ==';
 function setup({success=true,reason='',size={width:1200,height:600},hold=false,loadError=false}={}){
   const main=new EventEmitter(),windows=[],calls=[];let callback;
   class Window extends EventEmitter{
-    constructor(options){super();this.options=options;this.destroyed=false;windows.push(this);this.webContents={setWindowOpenHandler(){},executeJavaScript:async script=>{calls.push('decode');assert.match(script,/\.decode\(/);},print:(options,done)=>{calls.push('print');this.printOptions=options;callback=done;if(!hold)done(success,reason);}};}
+    constructor(options){super();this.options=options;this.destroyed=false;windows.push(this);this.webContents={setWindowOpenHandler(){},executeJavaScript:async script=>{this.script=script;calls.push('decode');assert.match(script,/\.decode\(/);},print:(options,done)=>{calls.push('print');this.printOptions=options;callback=done;if(!hold)done(success,reason);}};}
     setMenu(){} isDestroyed(){return this.destroyed;} destroy(){this.destroyed=true;this.emit('closed');}
     async loadURL(url){calls.push('load');this.html=decodeURIComponent(url.split(',').slice(1).join(','));if(loadError)throw Error('load failed');}
   }
@@ -16,7 +16,7 @@ function setup({success=true,reason='',size={width:1200,height:600},hold=false,l
 test('prints only the decoded capture image through a visible printer dialog and closes the helper',async()=>{
   const s=setup();assert.deepEqual(await s.print(DATA),{status:'printed'});
   assert.deepEqual(s.calls,['load','decode','print']);assert.equal(s.windows[0].printOptions.silent,false);assert.equal(s.windows[0].printOptions.landscape,true);
-  assert.match(s.windows[0].html,new RegExp(DATA));assert.doesNotMatch(s.windows[0].html,/<script|gallery|capturePanel/);
+  assert.match(s.windows[0].script,new RegExp(DATA));assert.doesNotMatch(s.windows[0].html,/<script|gallery|capturePanel/);
   assert.equal(s.windows[0].options.webPreferences.nodeIntegration,false);assert.equal(s.windows[0].destroyed,true);assert.equal(s.main.listenerCount('closed'),0);
 });
 test('portrait captures retain portrait orientation and cancelled dialogs return without errors',async()=>{

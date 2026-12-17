@@ -487,12 +487,33 @@ async function saveItems(items,all=false){
   }catch(error){status('저장 실패: '+error.message);}
   finally{if(token)await window.captureAPI.endBatchSave(token).catch(()=>{});saving=false;renderGallery();}
 }
-async function printCurrent(){
+const preview=$('preview'),marginFields=[...$('margins').querySelectorAll('input')];
+function readMargins(){return Object.fromEntries(marginFields.map(field=>[field.name,field.valueAsNumber]));}
+function updatePreview(){
+  if(marginFields.every(field=>field.validity.valid))
+    Object.assign($('printPhoto').style,printLayout($('paper').classList.contains('landscape'),readMargins()));
+}
+$('margins').oninput=updatePreview;
+$('defaultMargins').onclick=()=>{preview.querySelector('form').reset();updatePreview();};
+$('closePreview').onclick=()=>preview.close('cancel');
+function printCurrent(){
+  if(preview.open)return;
   if(!current||printing||loadingImage||deleting||saving||busy||drawing)return;
   cancelCrop();finishText(true);finishFreeform(true);endZoom();
-  const data=current.data;printing=true;renderGallery();
+  const landscape=current.width>current.height;
+  $('paper').classList.toggle('landscape',landscape);
+  $('paperLabel').textContent=landscape?'A4 · 가로':'A4 · 세로';
+  $('printPhoto').src=current.data;
+  updatePreview();preview.showModal();
+}
+preview.onclose=()=>{$('printPhoto').removeAttribute('src');};
+preview.querySelector('form').onsubmit=async event=>{
+  event.preventDefault();
+  if(printing)return;
+  const data=$('printPhoto').src,margins=readMargins();
+  preview.close();printing=true;renderGallery();
   try{
-    const result=await window.captureAPI.printImage(data);
+    const result=await window.captureAPI.printImage(data,margins);
     status(result.status==='printed'?'인쇄 작업을 프린터로 보냈습니다.':'인쇄를 취소했습니다.');
   }catch(error){status('인쇄 실패: '+error.message);}
   finally{printing=false;renderGallery();}
